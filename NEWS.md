@@ -7,6 +7,9 @@
 * `[setup-r]` now looks up the Rtools download URL in the R-hub
   rversions API when `rtools-version` is set explicitly (#1121).
 
+* `[setup-r-dependencies]` now caches pak when it is a dependency of
+  the package, so it is not reinstalled on every run (#1127).
+
 # 'v2.14.0` (2026-09-21)
 
 * `[setup-r]`: `use-public-rspm: true` now sets up P3M (https://p3m.dev)
