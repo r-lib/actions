@@ -1,4 +1,4 @@
-# Development version
+ # `v2.14.1` (2026-12-14)
 
 * `[setup-r]` has a new `install-macos-utils` input to control whether
   qpdf, pkg-config, checkbashisms and ghostscript are installed with
