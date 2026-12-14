@@ -53,6 +53,15 @@ jobs:
         which gfortran
         gfortran --version
 
+    - name: Check macOS utils
+      if: runner.os == 'macOS'
+      run: |
+        which qpdf gs checkbashisms pkg-config
+        qpdf --version
+        gs --version
+        checkbashisms --version
+        pkg-config --version
+
     - name: R version
       run: sessionInfo()
       shell: Rscript {0}
