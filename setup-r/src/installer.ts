@@ -286,29 +286,51 @@ async function acquireFortranMacOSOld(): Promise<string> {
 async function acquireUtilsMacOS() {
   // qpdf is needed by `--as-cran`
   // https://github.com/r-lib/actions/issues/948
-  try {
-    process.env.HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK = "true";
-    await exec.exec(
-      "brew",
-	[ "unlink", "pkg-config@0.29.2" ],
-	{ silent: true }
+  const input = (core.getInput("install-macos-utils") || "auto").toLowerCase();
+  if (input === "false") {
+    core.info("Skipping macOS utils, `install-macos-utils` is false.");
+    return;
+  }
+  if (input === "auto" && process.arch !== "arm64") {
+    // Homebrew does not build bottles for x86_64 macOS any more, so
+    // `brew install` would compile these tools from source, which takes
+    // very long and often fails.
+    // https://github.com/r-lib/actions/issues/1129
+    core.info(
+      "Skipping macOS utils (qpdf, checkbashisms, ghostscript) on x86_64 " +
+        "macOS. Set `install-macos-utils: true` to install them."
     );
+    return;
+  }
+  if (input !== "auto" && input !== "true") {
+    throw `Invalid value for install-macos-utils: '${input}', must be 'auto', 'true' or 'false'.`;
+  }
+
+  process.env.HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK = "true";
+  try {
+    await exec.exec("brew", ["unlink", "pkg-config@0.29.2"], { silent: true });
   } catch (error) {
     // ignore error, in case it is not pre-installed in the future
   }
+  const pkgs = ["qpdf", "pkgconfig", "checkbashisms", "ghostscript"];
   try {
-    process.env.HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK = "true";
-    await exec.exec("brew", [
-      "install",
-      "qpdf",
-      "pkgconfig",
-      "checkbashisms",
-      "ghostscript",
-    ], { silent: true });
+    await exec.exec("brew", ["install", ...pkgs]);
   } catch (error) {
     core.debug(`${error}`);
-
-    throw `Failed to install qpdf: ${error}`;
+    const msg = `Failed to install macOS utils (${pkgs.join(", ")}) with Homebrew: ${error}`;
+    if (input === "true") {
+      throw msg;
+    }
+    core.warning(
+      `${msg}. Continuing without them. ` +
+        "Set `install-macos-utils: false` to skip installing them."
+    );
+    // restore the pre-installed pkg-config, if any
+    try {
+      await exec.exec("brew", ["link", "pkg-config@0.29.2"], { silent: true });
+    } catch (error) {
+      // ignore
+    }
   }
 }
 
