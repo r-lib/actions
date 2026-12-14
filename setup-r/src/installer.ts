@@ -291,19 +291,16 @@ async function acquireUtilsMacOS() {
     core.info("Skipping macOS utils, `install-macos-utils` is false.");
     return;
   }
-  if (input === "auto" && process.arch !== "arm64") {
-    // Homebrew does not build bottles for x86_64 macOS any more, so
-    // `brew install` would compile these tools from source, which takes
-    // very long and often fails.
-    // https://github.com/r-lib/actions/issues/1129
-    core.info(
-      "Skipping macOS utils (qpdf, checkbashisms, ghostscript) on x86_64 " +
-        "macOS. Set `install-macos-utils: true` to install them."
-    );
-    return;
-  }
   if (input !== "auto" && input !== "true") {
     throw `Invalid value for install-macos-utils: '${input}', must be 'auto', 'true' or 'false'.`;
+  }
+  if (process.arch !== "arm64") {
+    // Homebrew does not build bottles for x86_64 macOS any more, so
+    // `brew install` would compile these tools from source, which takes
+    // very long and often fails. Use our own pre-built binaries instead.
+    // https://github.com/r-lib/actions/issues/1129
+    await acquireUtilsMacOSBinary(input === "true");
+    return;
   }
 
   process.env.HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK = "true";
@@ -331,6 +328,31 @@ async function acquireUtilsMacOS() {
     } catch (error) {
       // ignore
     }
+  }
+}
+
+// Pre-built x86_64 binaries of qpdf, ghostscript and checkbashisms.
+// Built by https://github.com/r-lib/actions-files/blob/main/macos-utils/build.sh
+const MACOS_UTILS_URL =
+  "https://github.com/r-lib/actions-files/releases/download/v2.0.0/macos-utils-x86_64.tar.gz";
+const MACOS_UTILS_DIR = "/opt/r-lib/macos-utils";
+
+async function acquireUtilsMacOSBinary(required: boolean) {
+  try {
+    const dlpath = await tc.downloadTool(MACOS_UTILS_URL);
+    await exec.exec("sudo", ["mkdir", "-p", MACOS_UTILS_DIR]);
+    await exec.exec("sudo", ["tar", "xzf", dlpath, "-C", MACOS_UTILS_DIR]);
+    core.addPath(path.join(MACOS_UTILS_DIR, "bin"));
+  } catch (error) {
+    core.debug(`${error}`);
+    const msg = `Failed to install macOS utils (qpdf, ghostscript, checkbashisms) from ${MACOS_UTILS_URL}: ${error}`;
+    if (required) {
+      throw msg;
+    }
+    core.warning(
+      `${msg}. Continuing without them. ` +
+        "Set `install-macos-utils: false` to skip installing them."
+    );
   }
 }
 

@@ -58,16 +58,15 @@ This action sets up an R environment for use in actions by:
   default compilation flags, e.g. `SHLIB_OPENMP_CFLAGS`, as the macOS
   Command Line Tools do not support OpenMP.
 
-- **install-macos-utils** (`'auto'`) - Whether to install extra tools
-  with Homebrew on macOS: qpdf, pkg-config, checkbashisms and
-  ghostscript. Some of these are needed by `R CMD check --as-cran`.
-  Possible values: “auto” (default), “true”, “false”. “auto” installs
-  them on arm64 macOS only, and only warns if the installation fails. On
-  x86_64 macOS Homebrew does not have pre-built binaries any more, so
-  installing these tools would mean compiling them from source. “true”
-  installs them on all macOS runners, and fails if the installation
-  fails. “false” does not install them. Ignored if `install-r` is
-  “false”.
+- **install-macos-utils** (`'auto'`) - Whether to install extra tools on
+  macOS: qpdf, pkg-config, checkbashisms and ghostscript. Some of these
+  are needed by `R CMD check --as-cran`. Possible values: “auto”
+  (default), “true”, “false”. On arm64 macOS they are installed with
+  Homebrew. On x86_64 macOS Homebrew does not have pre-built binaries
+  any more, so setup-r downloads its own pre-built qpdf, ghostscript and
+  checkbashisms instead (pkg-config is already on the runner). “auto”
+  only warns if the installation fails, “true” fails. “false” does not
+  install them. Ignored if `install-r` is “false”.
 
 - **http-user-agent** (`'default'`) - If `"default"` or `""`, sets the
   HTTPUserAgent option to e.g. for R 3.6.3 running on macOS Catalina,

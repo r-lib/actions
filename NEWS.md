@@ -1,3 +1,9 @@
+# Development version
+
+* `[setup-r]` now installs pre-built qpdf, ghostscript and checkbashisms
+  binaries on x86_64 macOS, instead of skipping them. Homebrew does not
+  have x86_64 bottles for these any more (#1129).
+
  # `v2.14.1` (2026-12-14)
 
 * `[setup-r]` has a new `install-macos-utils` input to control whether
