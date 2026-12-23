@@ -28,9 +28,18 @@ runs:
           echo "RENV_PATHS_ROOT=${{ runner.temp }}/renv" >> $GITHUB_ENV
 
       - name: Install and activate renv
+        id: activate
         run: |
           if (!requireNamespace("renv", quietly=TRUE)) install.packages("renv")
           renv::activate(profile = ${{ inputs.profile }})
+          # The library is not always in `renv/library`, e.g. renv puts it outside
+          # of the project for R packages. Cache it from there, too.
+          lib <- normalizePath(renv::paths$library(), "/", mustWork = FALSE)
+          default <- file.path(Sys.getenv("GITHUB_WORKSPACE"), "renv/library")
+          default <- normalizePath(default, "/", mustWork = FALSE)
+          if (!startsWith(lib, paste0(default, "/"))) {
+            cat("library-path=", lib, "\n", file = Sys.getenv("GITHUB_OUTPUT"), sep = "", append = TRUE)
+          }
         shell: Rscript {0}
         working-directory: ${{ inputs.working-directory }}
 
@@ -48,6 +57,7 @@ runs:
           path: |
             ${{ env.RENV_PATHS_ROOT }}
             renv/library
+            ${{ steps.activate.outputs.library-path }}
           key: ${{ steps.get-version.outputs.os-version }}-${{ steps.get-version.outputs.r-version }}-${{inputs.cache-version }}-${{ hashFiles(format('{0}/renv.lock', inputs.working-directory)) }}
           restore-keys: ${{ steps.get-version.outputs.os-version }}-${{ steps.get-version.outputs.r-version }}-${{inputs.cache-version }}-
 
@@ -59,6 +69,7 @@ runs:
           path: |
             ${{ env.RENV_PATHS_ROOT }}
             renv/library
+            ${{ steps.activate.outputs.library-path }}
           key: ${{ steps.get-version.outputs.os-version }}-${{ steps.get-version.outputs.r-version }}-${{inputs.cache-version }}-${{ hashFiles(format('{0}/renv.lock', inputs.working-directory)) }}
           restore-keys: ${{ steps.get-version.outputs.os-version }}-${{ steps.get-version.outputs.r-version }}-${{inputs.cache-version }}-
 
@@ -81,4 +92,5 @@ runs:
           path: |
             ${{ env.RENV_PATHS_ROOT }}
             renv/library
+            ${{ steps.activate.outputs.library-path }}
           key: ${{ steps.cache-packages-restore.outputs.cache-primary-key }}
