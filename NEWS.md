@@ -1,5 +1,9 @@
 # Development version
 
+* `[setup-renv]` now also caches the project library if it is not in
+  `renv/library`, e.g. for R packages, so packages installed with pak are
+  not re-installed on every run (#1085).
+
 * `[setup-r]` now installs pre-built qpdf, ghostscript and checkbashisms
   binaries on x86_64 macOS, instead of skipping them. Homebrew does not
   have x86_64 bottles for these any more (#1129).
