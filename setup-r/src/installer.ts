@@ -130,7 +130,11 @@ async function acquireR(version: IRVersion) {
         });
       }
     } else {
+      const linuxUtils = getUtilsInput("install-linux-utils");
       await acquireRUbuntu(version);
+      await core.group("Installing Linux utils", async () => {
+        await acquireUtilsLinux(linuxUtils);
+      });
     }
   } catch (error) {
     core.debug(`${error}`);
@@ -283,16 +287,37 @@ async function acquireFortranMacOSOld(): Promise<string> {
   return "/";
 }
 
+type UtilsInput = "auto" | "true" | "false";
+
+// Returns the value of a utils input, lower cased, "auto" if it is empty.
+// Throws if it is not "auto", "true" or "false".
+function getUtilsInput(name: string): UtilsInput {
+  const input = (core.getInput(name) || "auto").toLowerCase();
+  if (input !== "auto" && input !== "true" && input !== "false") {
+    throw `Invalid value for ${name}: '${input}', must be 'auto', 'true' or 'false'.`;
+  }
+  return input;
+}
+
+// Reports that the tools of a utils input could not be installed. Throws
+// `message` if they are required, otherwise emits it as a warning.
+function reportUtilsFailure(name: string, message: string, required: boolean) {
+  if (required) {
+    throw message;
+  }
+  core.warning(
+    `${message}. Continuing without them. ` +
+      `Set \`${name}: false\` to skip installing them.`,
+  );
+}
+
 async function acquireUtilsMacOS() {
   // qpdf is needed by `--as-cran`
   // https://github.com/r-lib/actions/issues/948
-  const input = (core.getInput("install-macos-utils") || "auto").toLowerCase();
+  const input = getUtilsInput("install-macos-utils");
   if (input === "false") {
     core.info("Skipping macOS utils, `install-macos-utils` is false.");
     return;
-  }
-  if (input !== "auto" && input !== "true") {
-    throw `Invalid value for install-macos-utils: '${input}', must be 'auto', 'true' or 'false'.`;
   }
   if (process.arch !== "arm64") {
     // Homebrew does not build bottles for x86_64 macOS any more, so
@@ -315,13 +340,7 @@ async function acquireUtilsMacOS() {
   } catch (error) {
     core.debug(`${error}`);
     const msg = `Failed to install macOS utils (${pkgs.join(", ")}) with Homebrew: ${error}`;
-    if (input === "true") {
-      throw msg;
-    }
-    core.warning(
-      `${msg}. Continuing without them. ` +
-        "Set `install-macos-utils: false` to skip installing them."
-    );
+    reportUtilsFailure("install-macos-utils", msg, input === "true");
     // restore the pre-installed pkg-config, if any
     try {
       await exec.exec("brew", ["link", "pkg-config@0.29.2"], { silent: true });
@@ -346,13 +365,7 @@ async function acquireUtilsMacOSBinary(required: boolean) {
   } catch (error) {
     core.debug(`${error}`);
     const msg = `Failed to install macOS utils (qpdf, ghostscript, checkbashisms) from ${MACOS_UTILS_URL}: ${error}`;
-    if (required) {
-      throw msg;
-    }
-    core.warning(
-      `${msg}. Continuing without them. ` +
-        "Set `install-macos-utils: false` to skip installing them."
-    );
+    reportUtilsFailure("install-macos-utils", msg, required);
   }
 }
 
@@ -369,6 +382,25 @@ async function removeOpenmpFlags() {
     core.debug(`${error}`);
 
     throw `Failed to remove OpenMP flags: ${error}`;
+  }
+}
+
+async function acquireUtilsLinux(input: UtilsInput) {
+  // qpdf is needed by `--as-cran`
+  if (input === "false") {
+    core.info("Skipping Linux utils, `install-linux-utils` is false.");
+    return;
+  }
+
+  const pkgs = ["qpdf", "devscripts", "ghostscript"];
+  try {
+    await exec.exec(
+      `sudo DEBIAN_FRONTEND=noninteractive apt-get install -y ${pkgs.join(" ")}`,
+    );
+  } catch (error) {
+    core.debug(`${error}`);
+    const msg = `Failed to install Linux utils (${pkgs.join(", ")}) with apt-get: ${error}`;
+    reportUtilsFailure("install-linux-utils", msg, input === "true");
   }
 }
 
@@ -404,10 +436,10 @@ async function acquireRUbuntu(version: IRVersion): Promise<string> {
         "sudo DEBIAN_FRONTEND=noninteractive apt-get update -y",
       );
     });
-    // install gdbi-core and also qpdf, which is used by `--as-cran`
+    // gdebi-core is needed to install R
     await core.group("Installing R system requirements", async () => {
       await exec.exec(
-        "sudo DEBIAN_FRONTEND=noninteractive apt-get install -y gdebi-core qpdf devscripts ghostscript",
+        "sudo DEBIAN_FRONTEND=noninteractive apt-get install -y gdebi-core",
       );
     });
     await core.group("Installing R", async () => {
