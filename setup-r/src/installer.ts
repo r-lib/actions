@@ -286,29 +286,73 @@ async function acquireFortranMacOSOld(): Promise<string> {
 async function acquireUtilsMacOS() {
   // qpdf is needed by `--as-cran`
   // https://github.com/r-lib/actions/issues/948
+  const input = (core.getInput("install-macos-utils") || "auto").toLowerCase();
+  if (input === "false") {
+    core.info("Skipping macOS utils, `install-macos-utils` is false.");
+    return;
+  }
+  if (input !== "auto" && input !== "true") {
+    throw `Invalid value for install-macos-utils: '${input}', must be 'auto', 'true' or 'false'.`;
+  }
+  if (process.arch !== "arm64") {
+    // Homebrew does not build bottles for x86_64 macOS any more, so
+    // `brew install` would compile these tools from source, which takes
+    // very long and often fails. Use our own pre-built binaries instead.
+    // https://github.com/r-lib/actions/issues/1129
+    await acquireUtilsMacOSBinary(input === "true");
+    return;
+  }
+
+  process.env.HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK = "true";
   try {
-    process.env.HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK = "true";
-    await exec.exec(
-      "brew",
-	[ "unlink", "pkg-config@0.29.2" ],
-	{ silent: true }
-    );
+    await exec.exec("brew", ["unlink", "pkg-config@0.29.2"], { silent: true });
   } catch (error) {
     // ignore error, in case it is not pre-installed in the future
   }
+  const pkgs = ["qpdf", "pkgconfig", "checkbashisms", "ghostscript"];
   try {
-    process.env.HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK = "true";
-    await exec.exec("brew", [
-      "install",
-      "qpdf",
-      "pkgconfig",
-      "checkbashisms",
-      "ghostscript",
-    ], { silent: true });
+    await exec.exec("brew", ["install", ...pkgs]);
   } catch (error) {
     core.debug(`${error}`);
+    const msg = `Failed to install macOS utils (${pkgs.join(", ")}) with Homebrew: ${error}`;
+    if (input === "true") {
+      throw msg;
+    }
+    core.warning(
+      `${msg}. Continuing without them. ` +
+        "Set `install-macos-utils: false` to skip installing them."
+    );
+    // restore the pre-installed pkg-config, if any
+    try {
+      await exec.exec("brew", ["link", "pkg-config@0.29.2"], { silent: true });
+    } catch (error) {
+      // ignore
+    }
+  }
+}
 
-    throw `Failed to install qpdf: ${error}`;
+// Pre-built x86_64 binaries of qpdf, ghostscript and checkbashisms.
+// Built by https://github.com/r-lib/actions-files/blob/main/macos-utils/build.sh
+const MACOS_UTILS_URL =
+  "https://github.com/r-lib/actions-files/releases/download/v2.0.0/macos-utils-x86_64.tar.gz";
+const MACOS_UTILS_DIR = "/opt/r-lib/macos-utils";
+
+async function acquireUtilsMacOSBinary(required: boolean) {
+  try {
+    const dlpath = await tc.downloadTool(MACOS_UTILS_URL);
+    await exec.exec("sudo", ["mkdir", "-p", MACOS_UTILS_DIR]);
+    await exec.exec("sudo", ["tar", "xzf", dlpath, "-C", MACOS_UTILS_DIR]);
+    core.addPath(path.join(MACOS_UTILS_DIR, "bin"));
+  } catch (error) {
+    core.debug(`${error}`);
+    const msg = `Failed to install macOS utils (qpdf, ghostscript, checkbashisms) from ${MACOS_UTILS_URL}: ${error}`;
+    if (required) {
+      throw msg;
+    }
+    core.warning(
+      `${msg}. Continuing without them. ` +
+        "Set `install-macos-utils: false` to skip installing them."
+    );
   }
 }
 

@@ -1,5 +1,18 @@
 # Development version
 
+* `[setup-r]` now installs pre-built qpdf, ghostscript and checkbashisms
+  binaries on x86_64 macOS, instead of skipping them. Homebrew does not
+  have x86_64 bottles for these any more (#1129).
+
+ # `v2.14.1` (2026-12-14)
+
+* `[setup-r]` has a new `install-macos-utils` input to control whether
+  qpdf, pkg-config, checkbashisms and ghostscript are installed with
+  Homebrew on macOS. The default, `"auto"`, skips them on x86_64 macOS,
+  where Homebrew would compile them from source, and only warns if the
+  installation fails. The Homebrew output is now shown in the log
+  (#1129).
+
 * `[setup-tinytex]` now sets `TEXLIVE_PREFER_OWN=1` on Windows, so
   `tlmgr` uses its own bundled tools instead of the ones from Rtools.
   This fixes `tlmgr install` hanging after `setup-r` (#1118).
