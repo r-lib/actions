@@ -68,6 +68,13 @@ This action sets up an R environment for use in actions by:
   only warns if the installation fails, “true” fails. “false” does not
   install them. Ignored if `install-r` is “false”.
 
+- **install-linux-utils** (`'auto'`) - Whether to install extra tools on
+  Linux: qpdf, devscripts (which provides checkbashisms) and
+  ghostscript. Some of these are needed by `R CMD check --as-cran`.
+  Possible values: “auto” (default), “true”, “false”. “auto” only warns
+  if the installation fails, “true” fails. “false” does not install them.
+  Ignored if `install-r` is “false”.
+
 - **http-user-agent** (`'default'`) - If `"default"` or `""`, sets the
   HTTPUserAgent option to e.g. for R 3.6.3 running on macOS Catalina,
   `"R/3.6.3 R (3.6.3 x86_64-apple-darwin17.0 x86_64 darwin17.0) on GitHub Actions"`.

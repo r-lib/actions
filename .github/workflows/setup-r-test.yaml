@@ -62,6 +62,14 @@ jobs:
         checkbashisms --version
         pkg-config --version
 
+    - name: Check Linux utils
+      if: runner.os == 'Linux'
+      run: |
+        which qpdf gs checkbashisms
+        qpdf --version
+        gs --version
+        checkbashisms --version
+
     - name: R version
       run: sessionInfo()
       shell: Rscript {0}
